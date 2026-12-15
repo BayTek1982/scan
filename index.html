@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bayazit Scan</title>
+<meta name="claude:search" content="Eine Scanner-App für Dokumente: mit der Handykamera einzelne oder mehrseitige Dokumente fotografieren, Ecken zuschneiden, Perspektive begradigen und Filter wie Schwarz-Weiß anwenden. Die Scans werden in Ordnern abgelegt, lassen sich durchsuchen und als PDF oder JPG speichern. Dunkler Terminal-Look mit großen Kacheln, ähnlich wie Adobe Scan oder CamScanner.">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#0a0e13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0e13;--pan:#11171f;--pan2:#161e28;--line:#1f2a36;--ink:#e6edf3;--mute:#8b98a6;--a1:#2dd4bf;--a2:#60a5fa;--a3:#f472b6;--a4:#fbbf24;--bad:#f87171;--on:#04131a}
+:root[data-skin=hell]{color-scheme:light;--bg:#f2f5f9;--pan:#fff;--pan2:#f6f8fb;--line:#dbe2ea;--ink:#0f1722;--mute:#5a6775;--a1:#0d9488;--a2:#2563eb;--a3:#db2777;--a4:#b45309;--on:#fff}
+:root[data-skin=mitternacht]{--bg:#060a1a;--pan:#0d1430;--pan2:#121a3a;--line:#1e2852;--ink:#e3e8ff;--mute:#8e98c4}
+:root[data-skin=grau]{--bg:#26292d;--pan:#303439;--pan2:#383d43;--line:#454b52;--ink:#eef0f2;--mute:#a4abb3}
+:root[data-skin=schwarz]{--bg:#000;--pan:#0b0b0b;--pan2:#121212;--line:#1e1e1e;--ink:#f2f2f2;--mute:#8d8d8d}
+:root[data-skin=sepia]{color-scheme:light;--bg:#f1e7d3;--pan:#faf3e4;--pan2:#f5ecd9;--line:#e0d0b0;--ink:#3a2e1f;--mute:#7a6a50;--a1:#0f766e;--a2:#1d4ed8;--a3:#be185d;--a4:#a16207;--on:#fff}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;letter-spacing:-.02em;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .in{max-width:1000px;margin:auto;display:flex;align-items:center;gap:10px;padding:10px 14px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px}
+.logo i{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--a1);color:var(--on)}
+.logo small{display:block;font:500 12px Inter,sans-serif;color:var(--mute);letter-spacing:0}
+.sp{flex:1}
+.ib{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--pan);font-size:14px;font-weight:600;text-decoration:none;color:var(--ink)}
+.ib svg{width:18px;height:18px}
+.menu{position:absolute;right:14px;top:58px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 16px 40px #0007;min-width:190px}
+.menu button{display:flex;width:100%;align-items:center;gap:10px;padding:10px 12px;border:0;background:none;border-radius:9px;text-align:start;font-size:15px}
+.menu button:hover{background:var(--pan2)}
+.menu button.on{color:var(--a1);font-weight:700}
+.menu b{width:16px;height:16px;border-radius:50%;border:1px solid #8885}
+</style>
+<header class="top">
+  <div class="in">
+    <a id="backStart" class="ib hide" href="https://start.kompassapps.de"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>Start</a>
+    <div class="logo"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M4 12h16"/></svg></i><div class="mono">BAYAZIT SCAN<small>Dokumente scannen &amp; ablegen</small></div></div>
+    <span class="sp"></span>
+    <button class="ib" id="skinBtn" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor"/></svg><span id="skinName">Auto</span></button>
+    <div class="menu hide" id="skinMenu" role="menu"></div>
+  </div>
+</header>
+
+<style>
+main{max-width:1000px;margin:auto;padding:16px 14px 0}
+.bento{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:18px;border-radius:20px;background:var(--pan);border:1px solid var(--line);overflow:hidden;cursor:pointer;min-height:130px;text-align:start}
+.tile:hover{border-color:var(--c,var(--a1))}
+.tile h2{font-size:clamp(20px,3.4vw,30px);line-height:1.05;font-weight:800}
+.tile p{margin:0;color:var(--mute);font-size:14px}
+.tile .ic{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--c,var(--a1)) 18%,transparent);color:var(--c,var(--a1))}
+.tile .ic svg{width:26px;height:26px}
+.tile.big{grid-column:span 2;grid-row:span 2;background:linear-gradient(150deg,color-mix(in srgb,var(--a1) 26%,var(--pan)),var(--pan) 70%);min-height:280px}
+.tile.big h2{font-size:clamp(28px,5.4vw,46px)}
+.tile.big .ic{width:64px;height:64px;background:var(--a1);color:var(--on)}
+.tile.big .ic svg{width:34px;height:34px}
+.frame{position:absolute;right:-10px;bottom:-14px;width:46%;aspect-ratio:.72;border:3px solid var(--a1);border-radius:6px;opacity:.5;transform:rotate(-8deg)}
+.frame::before{content:"";position:absolute;inset:14% 14% auto;height:52%;background:repeating-linear-gradient(var(--a1) 0 3px,transparent 3px 14px);opacity:.6}
+.tile input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.stat{cursor:default}
+.stat b{font:800 clamp(30px,6vw,44px)/1 "JetBrains Mono",monospace;color:var(--c)}
+@media(max-width:640px){.bento{grid-template-columns:repeat(2,minmax(0,1fr))}.tile.big{min-height:220px}}
+</style>
+<main>
+<section id="vHome">
+  <div class="bento">
+    <button class="tile big" style="--c:var(--a1)" data-cam="single">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8a2 2 0 012-2h2l2-2h6l2 2h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><circle cx="12" cy="13" r="4"/></svg></span>
+      <div><h2>Dokument<br>scannen</h2><p>Kamera öffnen – eine Seite oder beliebig viele nacheinander</p></div>
+      <span class="frame"></span>
+    </button>
+    <button class="tile" style="--c:var(--a2)" data-cam="multi">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="3" width="13" height="16" rx="2"/><path d="M4 7v12a2 2 0 002 2h10"/></svg></span>
+      <div><h3>Mehrseitig</h3><p>Seite für Seite zu einem PDF</p></div>
+    </button>
+    <label class="tile" style="--c:var(--a3)">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg></span>
+      <div><h3>Aus Galerie</h3><p>Fotos importieren, auch mehrere</p></div>
+      <input type="file" accept="image/*" multiple data-new="gal">
+    </label>
+    <div class="tile stat" style="--c:var(--a2)"><p>Dokumente</p><b id="stDocs">0</b></div>
+    <div class="tile stat" style="--c:var(--a4)"><p>Seiten gesamt</p><b id="stPages">0</b></div>
+  </div>
+</section>
+</main>
+
+<style>
+.sec{display:flex;align-items:center;gap:10px;margin:26px 0 12px}
+.sec h2{font-size:22px;font-weight:800}
+.pill{font-size:12px;font-weight:600;padding:4px 10px;border-radius:99px;background:var(--pan2);border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.pill.ok{color:var(--a1);border-color:color-mix(in srgb,var(--a1) 40%,transparent)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chip{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--pan);font-size:14px;font-weight:600;white-space:nowrap}
+.chip.on{background:var(--a2);border-color:var(--a2);color:var(--on)}
+.chip em{font-style:normal;opacity:.65;margin-left:4px}
+.search{display:flex;align-items:center;gap:8px;margin:12px 0;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--pan)}
+.search input{flex:1;border:0;background:none;min-height:46px;font-size:16px;outline:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.doc{display:flex;flex-direction:column;border-radius:16px;background:var(--pan);border:1px solid var(--line);overflow:hidden;cursor:pointer;text-align:start;padding:0}
+.doc:hover{border-color:var(--a2)}
+.doc .th{aspect-ratio:.78;background:var(--pan2) center/cover no-repeat;position:relative}
+.doc .n{position:absolute;right:8px;bottom:8px;font:700 12px "JetBrains Mono",monospace;background:#000b;color:#fff;padding:3px 8px;border-radius:8px}
+.doc .loc{position:absolute;left:8px;top:8px;font-size:11px;font-weight:700;background:var(--a4);color:#1b1200;padding:2px 7px;border-radius:6px}
+.doc .t{padding:10px 12px 12px}
+.doc .t b{display:block;font-size:14px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc .t span{font-size:12px;color:var(--mute)}
+.empty{padding:34px 18px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:18px}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+</style>
+<div style="max-width:1000px;margin:0 auto;padding:0 14px 90px" id="homeList">
+  <div class="sec"><h2>Ablage</h2><span class="pill" id="storePill">Verbinde …</span><span class="sp"></span><button class="ib" id="addFolder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Ordner</button></div>
+  <div class="chips" id="folders"></div>
+  <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Dokumente suchen …" autocomplete="off"></label>
+  <div class="grid" id="docs"></div>
+</div>
+
+<style>
+.view{max-width:1000px;margin:auto;padding:14px 14px 120px}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.bar h2{font-size:20px;font-weight:800;flex:1}
+.strip{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory}
+.pg{flex:none;position:relative;width:74px;aspect-ratio:.75;border-radius:10px;border:2px solid var(--line);background:var(--pan2) center/cover no-repeat;scroll-snap-align:start;padding:0}
+.pg.on{border-color:var(--a1);box-shadow:0 0 0 3px color-mix(in srgb,var(--a1) 30%,transparent)}
+.pg span{position:absolute;left:4px;top:4px;font:700 11px "JetBrains Mono",monospace;background:#000b;color:#fff;border-radius:6px;padding:1px 6px}
+.add{flex:none;position:relative;background:none;color:inherit;font:inherit;width:74px;aspect-ratio:.75;border-radius:10px;border:2px dashed var(--line);display:grid;place-items:center;align-content:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);text-align:center;cursor:pointer;scroll-snap-align:start}
+.add svg{width:22px;height:22px;color:var(--a1)}
+.add input{position:absolute;inset:0;opacity:0;font-size:0;cursor:pointer}
+.tabs{display:flex;gap:6px;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:10px}
+.tabs button{flex:1;min-height:40px;border:0;border-radius:9px;background:none;font-weight:600;font-size:14px}
+.tabs button.on{background:var(--a1);color:var(--on)}
+.stageWrap{background:var(--pan2);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;justify-content:center;min-height:200px}
+.stage{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+.stage canvas,.stage img{display:block;border-radius:4px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.h{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;touch-action:none;cursor:grab;display:grid;place-items:center}
+.h::after{content:"";width:22px;height:22px;border-radius:50%;background:var(--a1);border:3px solid #fff;box-shadow:0 2px 8px #0008}
+.loupe{position:absolute;width:110px;height:110px;border-radius:50%;border:3px solid var(--a1);box-shadow:0 6px 20px #0009;pointer-events:none;background:#000}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tools .ib{flex:1 1 auto;justify-content:center}
+.filt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.filt button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan);font-size:13px;font-weight:600}
+.filt button.on{border-color:var(--a3);color:var(--a3);background:color-mix(in srgb,var(--a3) 12%,var(--pan))}
+.form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin-top:16px}
+.form label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:600}
+.inp{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--pan);padding:0 12px;font-size:16px;width:100%}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:14px;border:0;background:var(--a1);color:var(--on);font-weight:700;font-size:16px;padding:0 20px}
+.cta.alt{background:var(--pan);color:var(--ink);border:1px solid var(--line)}
+.cta svg{width:20px;height:20px}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:15;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+.dock .in{max-width:1000px;margin:auto;display:flex;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.dock .cta{flex:1}
+@media(max-width:560px){.form{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view hide" id="vScan">
+  <div class="bar">
+    <button class="ib" id="scanCancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>Abbrechen</button>
+    <h2 class="mono" id="scanTitle">Neuer Scan</h2>
+    <span class="pill" id="pgInfo">Seite 1 / 1</span>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div class="tabs"><button id="tCorners" class="on">Ecken anpassen</button><button id="tPrev">Vorschau</button></div>
+  <div class="stageWrap" id="stageWrap"><div class="stage" id="stage"></div></div>
+  <div class="filt" id="filt"></div>
+  <div class="tools">
+    <button class="ib" id="bAuto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/></svg>Auto-Rand</button>
+    <button class="ib" id="bFull"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="1"/></svg>Ganzes Bild</button>
+    <button class="ib" id="bRot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg>Drehen</button>
+    <button class="ib" id="bLeft" aria-label="Seite nach vorne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button class="ib" id="bRight" aria-label="Seite nach hinten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="ib" id="bDel" style="color:var(--bad)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Seite</button>
+  </div>
+  <div class="form" id="saveForm">
+    <label>Name<input class="inp" id="fName" autocomplete="off"></label>
+    <label>Ordner<select class="inp" id="fFolder"></select></label>
+  </div>
+</section>
+
+<section class="view hide" id="vDoc">
+  <div class="bar">
+    <button class="ib" id="docBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>Ablage</button>
+    <span class="sp"></span>
+    <span class="pill" id="docWhere"></span>
+  </div>
+  <h2 id="docName" style="font-size:clamp(24px,5vw,38px);line-height:1.05;font-weight:800;overflow-wrap:anywhere"></h2>
+  <p id="docMeta" style="color:var(--mute);margin:6px 0 16px"></p>
+  <div class="bento" id="docActs" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))"></div>
+  <div class="sec"><h2>Seiten</h2></div>
+  <div class="grid" id="docPages" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))"></div>
+</section>
+
+<div class="dock hide" id="dock"><div class="in">
+  <button class="cta alt" style="flex:0 1 auto" data-cam="multi" data-ctx="sess"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8a2 2 0 012-2h2l2-2h6l2 2h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><circle cx="12" cy="13" r="4"/></svg>Nächste Seite</button>
+  <button class="cta" id="bSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5L20 7"/></svg><span id="saveLbl">Speichern</span></button>
+</div></div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:50;background:#000a;display:grid;place-items:center;padding:20px}
+.dlg{width:min(420px,100%);background:var(--pan);border:1px solid var(--line);border-radius:20px;padding:20px;display:grid;gap:14px}
+.dlg h3{font-size:19px;font-weight:800}
+.dlg p{margin:0;color:var(--mute)}
+.dlg .row{display:flex;gap:10px}
+.dlg .row .cta{flex:1}
+.prog{height:8px;border-radius:9px;background:var(--pan2);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--a1);transition:width .2s}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;max-width:90vw;text-align:center}
+.pcard{border-radius:16px;background:var(--pan);border:1px solid var(--line);overflow:hidden}
+.pcard img{display:block;width:100%;background:#fff}
+.pcard .r{display:flex;gap:6px;padding:8px;align-items:center}
+.pcard .r b{font:700 13px "JetBrains Mono",monospace;flex:1;padding-left:4px}
+.pcard .r .ib{min-height:40px;padding:0 10px}
+</style>
+<style>
+.cam{position:fixed;inset:0;z-index:40;background:#000;color:#fff}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.camTop,.camBot{position:absolute;left:0;right:0;display:flex;align-items:center;gap:10px;padding:12px 14px}
+.camTop{top:0;padding-top:calc(12px + env(safe-area-inset-top));background:linear-gradient(#000c,transparent)}
+.camBot{bottom:0;justify-content:space-between;padding-bottom:calc(18px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000d)}
+.cam .ib{background:#0008;border-color:#fff3;color:#fff}
+.cam .ib.on{background:var(--a4);color:#1b1200}
+.mode{display:flex;background:#0008;border:1px solid #fff3;border-radius:99px;padding:3px}
+.mode button{border:0;background:none;color:#fff;min-height:36px;padding:0 14px;border-radius:99px;font-weight:600;font-size:14px}
+.mode button.on{background:var(--a1);color:#04131a}
+.shut{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:var(--a1);box-shadow:0 0 0 3px #0006}
+.shut:active{transform:scale(.93)}
+.camLast{width:62px;height:78px;border-radius:10px;border:2px solid #fff6;background:#222 center/cover no-repeat;position:relative}
+.camLast b{position:absolute;right:-8px;top:-8px;min-width:24px;height:24px;border-radius:12px;background:var(--a1);color:#04131a;font:700 13px/24px "JetBrains Mono",monospace;text-align:center;padding:0 6px}
+.camDone{min-width:96px;min-height:52px}
+.guide{position:absolute;left:8%;right:8%;top:14%;bottom:20%;border:2px dashed #ffffff55;border-radius:14px;pointer-events:none}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+.flash.go{opacity:.8;transition:none}
+</style>
+<div class="cam hide" id="cam">
+  <video id="camV" playsinline muted autoplay></video>
+  <div class="guide"></div>
+  <div class="camTop"><button class="ib" id="camX">Schließen</button><span class="sp"></span><div class="mode" id="camMode"><button data-m="single">Einzeln</button><button data-m="multi">Mehrseitig</button></div><button class="ib hide" id="camTorch">Licht</button></div>
+  <div class="camBot"><div class="camLast" id="camLast"></div><button class="shut" id="camShot" aria-label="Foto aufnehmen"></button><button class="cta camDone" id="camDone">Fertig</button></div>
+  <div class="flash" id="camFlash"></div>
+</div>
+<input type="file" accept="image/*" capture="environment" id="pickCam" class="hide">
+<div class="ov hide" id="ov"><div class="dlg" id="dlg"></div></div>
+<div class="toast hide" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const pad=n=>String(n).padStart(2,'0');
+const fmt=t=>{const d=new Date(t);return pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear()+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+const IC={pdf:'<path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 15h8M8 11h3"/>',cam:'<path d="M3 8a2 2 0 012-2h2l2-2h6l2 2h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><circle cx="12" cy="13" r="4"/>',gal:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',ren:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',fold:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',rot:'<path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'};
+const svg=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">'+IC[k]+'</svg>';
+
+/* ---------- Design-Umschalter ---------- */
+const SKINS=[['auto','Auto','linear-gradient(90deg,#f2f5f9 50%,#0a0e13 50%)'],['hell','Hell','#f2f5f9'],['dunkel','Dunkel','#0a0e13'],['mitternacht','Mitternacht','#0d1430'],['grau','Grau','#303439'],['schwarz','Schwarz','#000'],['sepia','Sepia','#f1e7d3']];
+let skin=LS.get('scan.skin','auto');
+const root=document.documentElement;
+function applySkin(){
+  let s=skin;
+  if(s==='auto'){const t=root.dataset.theme;s=t==='light'?'hell':t==='dark'?'dunkel':(matchMedia('(prefers-color-scheme: light)').matches?'hell':'dunkel')}
+  root.dataset.skin=s;
+  $('#skinName').textContent=SKINS.find(x=>x[0]===skin)[1];
+  $('#skinMenu').innerHTML=SKINS.map(([k,n,c])=>`<button role="menuitem" data-skin="${k}" class="${k===skin?'on':''}"><b style="background:${c}"></b>${n}</button>`).join('');
+}
+const themeObs=new MutationObserver(applySkin);themeObs.observe(root,{attributes:true,attributeFilter:['data-theme']});
+try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',applySkin)}catch(e){}
+$('#skinBtn').onclick=e=>{e.stopPropagation();$('#skinMenu').classList.toggle('hide')};
+$('#skinMenu').onclick=e=>{const b=e.target.closest('[data-skin]');if(!b)return;skin=b.dataset.skin;LS.set('scan.skin',skin);applySkin();$('#skinMenu').classList.add('hide')};
+document.addEventListener('click',e=>{if(!e.target.closest('#skinMenu'))$('#skinMenu').classList.add('hide')});
+applySkin();
+
+/* Zurück zur Kompass-Startseite nur, wenn von dort geöffnet */
+try{
+  if(/start\.kompassapps\.de/.test(document.referrer)||location.hash==='#start')sessionStorage.setItem('scan.fromStart','1');
+  if(sessionStorage.getItem('scan.fromStart'))$('#backStart').classList.remove('hide');
+}catch(e){}
+
+/* ---------- UI-Helfer ---------- */
+let toastT;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),2800)}
+function dialog(html){$('#dlg').innerHTML=html;$('#ov').classList.remove('hide');return $('#dlg')}
+function closeDlg(){$('#ov').classList.add('hide')}
+function ask(title,text,ok='OK',danger=false){return new Promise(res=>{const d=dialog(`<h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row"><button class="cta alt" data-r="0">Abbrechen</button><button class="cta" data-r="1" style="${danger?'background:var(--bad);color:#fff':''}">${esc(ok)}</button></div>`);d.onclick=e=>{const b=e.target.closest('[data-r]');if(b){closeDlg();res(b.dataset.r==='1')}}})}
+function input(title,val,ok='Speichern'){return new Promise(res=>{const d=dialog(`<h3>${esc(title)}</h3><input class="inp" id="dIn" autocomplete="off"><div class="row"><button class="cta alt" data-r="0">Abbrechen</button><button class="cta" data-r="1">${esc(ok)}</button></div>`);const i=$('#dIn');i.value=val||'';setTimeout(()=>i.focus(),50);const done=r=>{closeDlg();res(r?i.value.trim():null)};d.onclick=e=>{const b=e.target.closest('[data-r]');if(b)done(b.dataset.r==='1')};i.onkeydown=e=>{if(e.key==='Enter')done(true)}})}
+function choose(title,opts,cur){return new Promise(res=>{const d=dialog(`<h3>${esc(title)}</h3><div style="display:grid;gap:8px">${opts.map(o=>`<button class="cta ${o===cur?'':'alt'}" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div><button class="cta alt" data-o="">Abbrechen</button>`);d.onclick=e=>{const b=e.target.closest('[data-o]');if(b){closeDlg();res(b.dataset.o||null)}}})}
+function busy(title){const d=dialog(`<h3>${esc(title)}</h3><p id="bTxt">Bitte warten …</p><div class="prog"><i id="bBar"></i></div>`);return{set(t,f){$('#bTxt').textContent=t;$('#bBar').style.width=Math.round(f*100)+'%'},close:closeDlg}}
+
+/* ---------- Speicher: Konto (db + assets) oder Gerät (IndexedDB) ---------- */
+const IDB={h:null,
+  open(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open('bayazit-scan',1)}catch(e){return rej(e)}r.onupgradeneeded=()=>r.result.createObjectStore('docs',{keyPath:'id'});r.onsuccess=()=>res(this.h=r.result);r.onerror=()=>rej(r.error)})},
+  req(mode,fn){return new Promise((res,rej)=>{try{const q=fn(this.h.transaction('docs',mode).objectStore('docs'));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}})},
+  all(){return this.req('readonly',s=>s.getAll())},put(v){return this.req('readwrite',s=>s.put(v))},del(id){return this.req('readwrite',s=>s.delete(id))}};
+const ST={cloud:false,db:null,assets:null,uid:null,path:'',local:false};
+const DEF_FOLDERS=['Rechnungen','Verträge','Arzt','Schule','Auto','Haus','Steuer','Sonstiges'];
+const S={cloudDocs:[],localDocs:[],folders:LS.get('scan.folders',DEF_FOLDERS),folder:'Alle',q:'',cur:null,sess:null};
+const allDocs=()=>[...S.cloudDocs,...S.localDocs].sort((a,b)=>b.updated-a.updated);
+const urlCache=new WeakMap();
+function pageUrl(p){if(p.blob){let u=urlCache.get(p.blob);if(!u){u=URL.createObjectURL(p.blob);urlCache.set(p.blob,u)}return u}return '/_blob/'+encodeURIComponent(p.asset)}
+function plain(d){return{name:d.name,folder:d.folder,created:d.created,updated:d.updated,thumb:d.thumb,pages:d.pages.map(p=>({asset:p.asset,w:p.w,h:p.h}))}}
+
+async function loadLocal(){try{await IDB.open();S.localDocs=(await IDB.all()).map(d=>({...d,src:'local'}));ST.local=true}catch(e){ST.local=false}renderHome()}
+async function initCloud(){
+  if(!(window.claude&&claude.use)){setPill();return}
+  try{
+    const [db,assets,user]=await Promise.all([claude.use('db'),claude.use('assets'),claude.use('user')]);
+    if(!db||!assets||!user){setPill();return}
+    const uid=await user.id();if(!uid){setPill();return}
+    Object.assign(ST,{db,assets,uid,cloud:true,path:'data/users/'+uid+'/lists/scans'});
+    setPill();
+    const timer=setTimeout(()=>{if(!S.cloudLoaded)toast('Konto antwortet langsam …')},10000);
+    db.collection(ST.path).onSnapshot(snap=>{clearTimeout(timer);S.cloudLoaded=true;S.cloudDocs=snap.docs.map(d=>({id:d.id,...d.data(),src:'cloud'}));renderHome();if(S.cur&&S.cur.src==='cloud'){const n=S.cloudDocs.find(x=>x.id===S.cur.id);if(n){S.cur=n;if(!$('#vDoc').classList.contains('hide'))renderDoc()}}},()=>{clearTimeout(timer);toast('Konto-Ablage nicht erreichbar')});
+    try{const s=await db.doc('data/users/'+uid+'/settings').get();if(s.exists&&Array.isArray(s.data().folders)){S.folders=[...s.data().folders];renderHome()}}catch(e){}
+  }catch(e){setPill()}
+}
+function setPill(){const p=$('#storePill');if(ST.cloud){p.textContent='In deinem Konto gespeichert';p.className='pill ok'}else{p.textContent=ST.local?'Nur auf diesem Gerät':'Speichern nicht möglich';p.className='pill'}}
+async function saveFolders(){LS.set('scan.folders',S.folders);if(ST.cloud){try{await ST.db.doc('data/users/'+ST.uid+'/settings').set({folders:S.folders})}catch(e){}}}
+async function putDoc(d){
+  d.updated=Date.now();
+  if(d.src==='cloud')await ST.db.doc(ST.path+'/'+d.id).set(plain(d));
+  else{const{src,...r}=d;await IDB.put(r);const i=S.localDocs.findIndex(x=>x.id===d.id);if(i<0)S.localDocs.push(d);else S.localDocs[i]=d}
+}
+async function storePage(canvas){
+  const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.86));
+  if(ST.cloud){const a=await ST.assets.upload(blob);return{asset:a.id,w:canvas.width,h:canvas.height}}
+  return{blob,w:canvas.width,h:canvas.height};
+}
+async function dropPage(d,p){if(d.src==='cloud'&&p.asset){try{await ST.assets.delete(p.asset)}catch(e){}}}
+
+/* ---------- Bildverarbeitung ---------- */
+const MAXSRC=2400,MAXOUT=2200;
+function loadFile(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,MAXSRC/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Bild nicht lesbar'))};im.src=u})}
+function fullCorners(c){return[[0,0],[c.width,0],[c.width,c.height],[0,c.height]]}
+function autoCorners(c){
+  const k=Math.min(1,320/Math.max(c.width,c.height)),w=Math.max(8,Math.round(c.width*k)),h=Math.max(8,Math.round(c.height*k));
+  const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.filter='blur(2px)';x.drawImage(c,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,g=new Uint8Array(w*h),hist=new Array(256).fill(0);
+  for(let i=0;i<w*h;i++){const v=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)|0;g[i]=v;hist[v]++}
+  let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=0,th=128;
+  for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=w*h-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;th=i}}
+  const lab=new Int32Array(w*h).fill(-1);let bestN=0,bestL=-1,id=0;const st=[];
+  for(let s=0;s<w*h;s++){if(g[s]<=th||lab[s]>=0)continue;let n=0;st.push(s);lab[s]=id;
+    while(st.length){const p=st.pop();n++;const px=p%w,py=(p/w)|0;
+      if(px>0&&g[p-1]>th&&lab[p-1]<0){lab[p-1]=id;st.push(p-1)}if(px<w-1&&g[p+1]>th&&lab[p+1]<0){lab[p+1]=id;st.push(p+1)}
+      if(py>0&&g[p-w]>th&&lab[p-w]<0){lab[p-w]=id;st.push(p-w)}if(py<h-1&&g[p+w]>th&&lab[p+w]<0){lab[p+w]=id;st.push(p+w)}}
+    if(n>bestN){bestN=n;bestL=id}id++}
+  const fr=bestN/(w*h);
+  if(bestL<0||fr<.12||fr>.97){const m=.05;return[[c.width*m,c.height*m],[c.width*(1-m),c.height*m],[c.width*(1-m),c.height*(1-m)],[c.width*m,c.height*(1-m)]]}
+  let tl=[0,0,1e9],tr=[0,0,-1e9],br=[0,0,-1e9],bl=[0,0,1e9];
+  for(let p=0;p<w*h;p++){if(lab[p]!==bestL)continue;const px=p%w,py=(p/w)|0,s=px+py,df=px-py;
+    if(s<tl[2])tl=[px,py,s];if(s>br[2])br=[px,py,s];if(df>tr[2])tr=[px,py,df];if(df<bl[2])bl=[px,py,df]}
+  return[tl,tr,br,bl].map(q=>[Math.min(c.width,q[0]/k),Math.min(c.height,q[1]/k)]);
+}
+function homography(src,dst){// maps dst -> src
+  const A=[],B=[];
+  for(let i=0;i<4;i++){const[x,y]=dst[i],[u,v]=src[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);B.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);B.push(v)}
+  const n=8;for(let i=0;i<n;i++){let m=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];[B[i],B[m]]=[B[m],B[i]];
+    for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];B[r]-=f*B[i]}}
+  const X=new Array(n);for(let i=n-1;i>=0;i--){let s=B[i];for(let c=i+1;c<n;c++)s-=A[i][c]*X[c];X[i]=s/A[i][i]}return X;
+}
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function warp(src,q){
+  let W=Math.max(dist(q[0],q[1]),dist(q[3],q[2])),H=Math.max(dist(q[0],q[3]),dist(q[1],q[2]));
+  const k=Math.min(1,MAXOUT/Math.max(W,H));W=Math.max(10,Math.round(W*k));H=Math.max(10,Math.round(H*k));
+  const[a,b,c,d,e,f,g,h]=homography(q,[[0,0],[W,0],[W,H],[0,H]]);
+  const sw=src.width,sh=src.height,sd=src.getContext('2d',{willReadFrequently:true}).getImageData(0,0,sw,sh).data;
+  const out=document.createElement('canvas');out.width=W;out.height=H;const ox=out.getContext('2d'),oi=ox.createImageData(W,H),od=oi.data;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const den=g*x+h*y+1,sx=(a*x+b*y+c)/den,sy=(d*x+e*y+f)/den;
+    let x0=Math.floor(sx),y0=Math.floor(sy);const fx=sx-x0,fy=sy-y0;x0=Math.max(0,Math.min(sw-2,x0));y0=Math.max(0,Math.min(sh-2,y0));
+    const i00=(y0*sw+x0)*4,i10=i00+4,i01=i00+sw*4,i11=i01+4,o=(y*W+x)*4;
+    for(let ch=0;ch<3;ch++)od[o+ch]=(sd[i00+ch]*(1-fx)+sd[i10+ch]*fx)*(1-fy)+(sd[i01+ch]*(1-fx)+sd[i11+ch]*fx)*fy;od[o+3]=255}
+  ox.putImageData(oi,0,0);return out;
+}
+function rotate(c,r){if(!(r%4))return c;const o=document.createElement('canvas'),s=r%2;o.width=s?c.height:c.width;o.height=s?c.width:c.height;const x=o.getContext('2d');x.translate(o.width/2,o.height/2);x.rotate(r*Math.PI/2);x.drawImage(c,-c.width/2,-c.height/2);return o}
+function pct(hist,n,p){let a=0;for(let i=0;i<256;i++){a+=hist[i];if(a>=n*p)return i}return 255}
+function filter(c,mode){
+  if(mode==='orig')return c;
+  const x=c.getContext('2d',{willReadFrequently:true}),W=c.width,H=c.height,im=x.getImageData(0,0,W,H),d=im.data,n=W*H;
+  if(mode==='farbe'){
+    for(let ch=0;ch<3;ch++){const hs=new Array(256).fill(0);for(let i=ch;i<d.length;i+=4)hs[d[i]]++;const lo=pct(hs,n,.01),hi=Math.max(lo+40,pct(hs,n,.95));const sc=255/(hi-lo);for(let i=ch;i<d.length;i+=4)d[i]=Math.max(0,Math.min(255,(d[i]-lo)*sc))}
+    for(let i=0;i<d.length;i+=4){for(let ch=0;ch<3;ch++){const v=d[i+ch]/255;d[i+ch]=255*(v<.5?2*v*v:1-2*(1-v)*(1-v))*.35+d[i+ch]*.65}}
+  }else{
+    const g=new Float32Array(n),hs=new Array(256).fill(0);for(let i=0;i<n;i++){const v=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;g[i]=v;hs[v|0]++}
+    if(mode==='grau'){const lo=pct(hs,n,.01),hi=Math.max(lo+40,pct(hs,n,.96)),sc=255/(hi-lo);for(let i=0;i<n;i++){const v=Math.max(0,Math.min(255,(g[i]-lo)*sc));d[i*4]=d[i*4+1]=d[i*4+2]=v}}
+    else{const I=new Float64Array((W+1)*(H+1));for(let y=0;y<H;y++){let r=0;for(let x2=0;x2<W;x2++){r+=g[y*W+x2];I[(y+1)*(W+1)+x2+1]=I[y*(W+1)+x2+1]+r}}
+      const R=Math.max(8,Math.round(Math.max(W,H)/45));
+      for(let y=0;y<H;y++){const y1=Math.max(0,y-R),y2=Math.min(H,y+R+1);for(let x2=0;x2<W;x2++){const x1=Math.max(0,x2-R),x3=Math.min(W,x2+R+1),cnt=(x3-x1)*(y2-y1),s=I[y2*(W+1)+x3]-I[y1*(W+1)+x3]-I[y2*(W+1)+x1]+I[y1*(W+1)+x1];const v=g[y*W+x2]<(s/cnt)*.86?0:255,o=(y*W+x2)*4;d[o]=d[o+1]=d[o+2]=v}}}
+  }
+  const o=document.createElement('canvas');o.width=W;o.height=H;o.getContext('2d').putImageData(im,0,0);return o;
+}
+function process(p){if(!p.dirty&&p.out)return p.out;p.out=filter(rotate(warp(p.src,p.corners),p.rot),p.filt);p.dirty=false;p.thumb=thumbOf(p.out,160,.6);return p.out}
+function thumbOf(c,w,q){const k=w/c.width,t=document.createElement('canvas');t.width=w;t.height=Math.round(c.height*k);t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/jpeg',q)}
+const idle=()=>new Promise(r=>setTimeout(r,16));
+
+/* ---------- Ablage ---------- */
+function renderHome(){
+  const docs=allDocs();
+  $('#stDocs').textContent=docs.length;$('#stPages').textContent=docs.reduce((a,d)=>a+d.pages.length,0);
+  const cnt=f=>docs.filter(d=>d.folder===f).length;
+  $('#folders').innerHTML=['Alle',...S.folders].map(f=>`<button class="chip ${f===S.folder?'on':''}" data-f="${esc(f)}">${esc(f)}<em>${f==='Alle'?docs.length:cnt(f)}</em></button>`).join('');
+  const q=S.q.toLowerCase();
+  const list=docs.filter(d=>(S.folder==='Alle'||d.folder===S.folder)&&(!q||(d.name+' '+d.folder).toLowerCase().includes(q)));
+  $('#docs').innerHTML=list.length?list.map(d=>`<button class="doc" data-id="${esc(d.id)}"><div class="th" style="background-image:url('${esc(d.thumb||'')}')">${d.src==='local'&&ST.cloud?'<span class="loc">Gerät</span>':''}<span class="n">${d.pages.length} S.</span></div><div class="t"><b>${esc(d.name)}</b><span>${esc(d.folder)} · ${fmt(d.created)}</span></div></button>`).join('')
+    :`<div class="empty" style="grid-column:1/-1"><b>${docs.length?'Nichts gefunden':'Noch keine Scans'}</b>${docs.length?'Anderen Ordner oder Suchbegriff probieren.':'Tippe oben auf „Dokument scannen“ – die Kamera öffnet sich.'}</div>`;
+}
+$('#folders').onclick=e=>{const b=e.target.closest('[data-f]');if(b){S.folder=b.dataset.f;renderHome()}};
+$('#q').oninput=e=>{S.q=e.target.value;renderHome()};
+$('#docs').onclick=e=>{const b=e.target.closest('[data-id]');if(b)openDoc(allDocs().find(d=>d.id===b.dataset.id))};
+$('#addFolder').onclick=async()=>{const n=await input('Neuer Ordner','','Anlegen');if(!n)return;if(S.folders.includes(n)||n==='Alle')return toast('Ordner gibt es schon');S.folders.push(n);await saveFolders();S.folder=n;renderHome()};
+
+function show(v){
+  $('#vHome').classList.toggle('hide',v!=='home');$('#homeList').classList.toggle('hide',v!=='home');
+  $('#vScan').classList.toggle('hide',v!=='scan');$('#vDoc').classList.toggle('hide',v!=='doc');$('#dock').classList.toggle('hide',v!=='scan');
+  scrollTo(0,0);
+}
+
+/* ---------- Scan-Sitzung ---------- */
+async function startSession(files,target){
+  S.sess={pages:[],sel:0,mode:'corners',target:target||null};
+  const f0=S.folder!=='Alle'?S.folder:(target?target.folder:'Sonstiges');
+  $('#fName').value=target?target.name:'Scan '+fmt(Date.now());
+  $('#fFolder').innerHTML=S.folders.map(f=>`<option ${f===f0?'selected':''}>${esc(f)}</option>`).join('');
+  $('#saveForm').classList.toggle('hide',!!target);
+  $('#scanTitle').textContent=target?'Seiten hinzufügen':'Neuer Scan';
+  $('#saveLbl').textContent=target?'Hinzufügen':'Speichern';
+  show('scan');
+  await addFiles(files);
+}
+async function addFiles(files){
+  const fs=[...files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic)$/i.test(f.name));
+  if(!fs.length)return;
+  const b=fs.length>1?busy('Bilder werden vorbereitet'):null;
+  for(let i=0;i<fs.length;i++){
+    b&&b.set(`Bild ${i+1} von ${fs.length}`,i/fs.length);await idle();
+    try{const src=await loadFile(fs[i]);const p={src,corners:autoCorners(src),rot:0,filt:'farbe',dirty:true};process(p);S.sess.pages.push(p);S.sess.sel=S.sess.pages.length-1}
+    catch(e){toast('Ein Bild konnte nicht gelesen werden')}
+  }
+  b&&b.close();renderSession();
+}
+function addCanvas(src,quiet){const p={src,corners:autoCorners(src),rot:0,filt:'farbe',dirty:true};process(p);S.sess.pages.push(p);S.sess.sel=S.sess.pages.length-1;if(!quiet)renderSession()}
+const FILTERS=[['farbe','Farbe+'],['grau','Graustufen'],['sw','Schwarz-Weiß'],['orig','Original']];
+function renderSession(){
+  const s=S.sess;if(!s)return;
+  if(!s.pages.length){$('#strip').innerHTML=addTiles();$('#stage').innerHTML='';$('#pgInfo').textContent='Keine Seite';return}
+  s.sel=Math.min(s.sel,s.pages.length-1);const p=s.pages[s.sel];
+  $('#pgInfo').textContent=`Seite ${s.sel+1} / ${s.pages.length}`;
+  $('#strip').innerHTML=s.pages.map((q,i)=>`<button class="pg ${i===s.sel?'on':''}" data-i="${i}" style="background-image:url('${q.thumb}')"><span>${i+1}</span></button>`).join('')+addTiles();
+  $('#filt').innerHTML=FILTERS.map(([k,n])=>`<button data-k="${k}" class="${p.filt===k?'on':''}">${n}</button>`).join('');
+  $('#tCorners').classList.toggle('on',s.mode==='corners');$('#tPrev').classList.toggle('on',s.mode==='prev');
+  drawStage();
+}
+const addTiles=()=>`<button class="add" data-cam="multi" data-ctx="sess">${svg('cam')}Kamera</button><label class="add">${svg('gal')}Galerie<input type="file" accept="image/*" multiple data-add="gal"></label>`;
+let K=1;
+function drawStage(){
+  const s=S.sess,p=s.pages[s.sel],st=$('#stage'),wrap=$('#stageWrap');
+  const maxW=wrap.clientWidth-24,maxH=Math.max(260,Math.min(innerHeight*.58,640));
+  if(s.mode==='prev'){
+    const o=process(p);const k=Math.min(maxW/o.width,maxH/o.height);
+    st.innerHTML='';const c=document.createElement('canvas');c.width=Math.round(o.width*k*devicePixelRatio);c.height=Math.round(o.height*k*devicePixelRatio);c.style.width=o.width*k+'px';c.style.height=o.height*k+'px';c.getContext('2d').drawImage(o,0,0,c.width,c.height);st.append(c);
+    $$('.tools .ib').forEach(b=>b.disabled=false);return;
+  }
+  K=Math.min(maxW/p.src.width,maxH/p.src.height);
+  const w=p.src.width*K,h=p.src.height*K;
+  st.style.width=w+'px';st.style.height=h+'px';
+  st.innerHTML=`<canvas id="ecv"></canvas><svg id="quad" viewBox="0 0 ${w} ${h}"><path fill="rgba(0,0,0,.45)" fill-rule="evenodd"/><polygon fill="none" stroke="var(--a1)" stroke-width="2.5"/></svg>${[0,1,2,3].map(i=>`<div class="h" data-h="${i}"></div>`).join('')}<canvas class="loupe hide" id="loupe" width="220" height="220"></canvas>`;
+  const c=$('#ecv');c.width=Math.round(w*devicePixelRatio);c.height=Math.round(h*devicePixelRatio);c.style.width=w+'px';c.style.height=h+'px';c.getContext('2d').drawImage(p.src,0,0,c.width,c.height);
+  placeHandles();
+}
+function placeHandles(){
+  const p=S.sess.pages[S.sess.sel],pts=p.corners.map(([x,y])=>[x*K,y*K]),st=$('#stage');
+  $$('.h').forEach((h,i)=>{h.style.left=pts[i][0]+'px';h.style.top=pts[i][1]+'px'});
+  const w=parseFloat(st.style.width),hh=parseFloat(st.style.height),poly=pts.map(q=>q.join(',')).join(' ');
+  const q=$('#quad');if(!q)return;q.querySelector('polygon').setAttribute('points',poly);
+  q.querySelector('path').setAttribute('d',`M0 0H${w}V${hh}H0Z M${pts.map(q=>q.join(' ')).join(' L')}Z`);
+}
+let drag=null;
+$('#stage').addEventListener('pointerdown',e=>{const h=e.target.closest('.h');if(!h)return;e.preventDefault();drag={i:+h.dataset.h,el:h};h.setPointerCapture(e.pointerId)});
+$('#stage').addEventListener('pointermove',e=>{
+  if(!drag)return;const p=S.sess.pages[S.sess.sel],r=$('#stage').getBoundingClientRect();
+  const x=Math.max(0,Math.min(r.width,e.clientX-r.left)),y=Math.max(0,Math.min(r.height,e.clientY-r.top));
+  p.corners[drag.i]=[x/K,y/K];placeHandles();
+  const L=$('#loupe');L.classList.remove('hide');const lx=x<r.width/2?x+30:x-140,ly=Math.max(0,y-150);L.style.left=lx+'px';L.style.top=ly+'px';
+  const g=L.getContext('2d'),sx=x/K,sy=y/K,span=60/K/2.5;g.fillStyle='#000';g.fillRect(0,0,220,220);g.drawImage(p.src,sx-span,sy-span,span*2,span*2,0,0,220,220);
+  g.strokeStyle='#2dd4bf';g.lineWidth=2;g.beginPath();g.moveTo(110,80);g.lineTo(110,140);g.moveTo(80,110);g.lineTo(140,110);g.stroke();
+});
+const endDrag=()=>{if(!drag)return;drag=null;$('#loupe')?.classList.add('hide');const p=S.sess.pages[S.sess.sel];p.dirty=true;clearTimeout(endDrag.t);endDrag.t=setTimeout(()=>{process(p);const b=$(`.pg[data-i="${S.sess.sel}"]`);if(b)b.style.backgroundImage=`url('${p.thumb}')`},250)};
+$('#stage').addEventListener('pointerup',endDrag);$('#stage').addEventListener('pointercancel',endDrag);
+const stageObs=new ResizeObserver(()=>{if(S.sess&&S.sess.pages.length&&!$('#vScan').classList.contains('hide'))drawStage()});stageObs.observe($('#stageWrap'));
+
+$('#strip').onclick=e=>{const b=e.target.closest('.pg');if(b){S.sess.sel=+b.dataset.i;renderSession()}};
+$('#filt').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const p=S.sess.pages[S.sess.sel];p.filt=b.dataset.k;p.dirty=true;S.sess.mode='prev';process(p);renderSession()};
+$('#tCorners').onclick=()=>{S.sess.mode='corners';renderSession()};
+$('#tPrev').onclick=()=>{S.sess.mode='prev';renderSession()};
+const cur=()=>S.sess.pages[S.sess.sel];
+$('#bAuto').onclick=()=>{const p=cur();if(!p)return;p.corners=autoCorners(p.src);p.dirty=true;S.sess.mode='corners';process(p);renderSession()};
+$('#bFull').onclick=()=>{const p=cur();if(!p)return;p.corners=fullCorners(p.src);p.dirty=true;S.sess.mode='corners';process(p);renderSession()};
+$('#bRot').onclick=()=>{const p=cur();if(!p)return;p.rot=(p.rot+1)%4;p.dirty=true;S.sess.mode='prev';process(p);renderSession()};
+const move=dir=>{const s=S.sess,j=s.sel+dir;if(j<0||j>=s.pages.length)return;[s.pages[s.sel],s.pages[j]]=[s.pages[j],s.pages[s.sel]];s.sel=j;renderSession()};
+$('#bLeft').onclick=()=>move(-1);$('#bRight').onclick=()=>move(1);
+$('#bDel').onclick=async()=>{const s=S.sess;if(!s.pages.length)return;if(!await ask('Seite entfernen?',`Seite ${s.sel+1} wird aus diesem Scan entfernt.`,'Entfernen',true))return;s.pages.splice(s.sel,1);renderSession()};
+$('#scanCancel').onclick=async()=>{if(S.sess.pages.length&&!await ask('Scan verwerfen?','Die gescannten Seiten werden nicht gespeichert.','Verwerfen',true))return;const t=S.sess.target;S.sess=null;if(t)openDoc(t);else{show('home');renderHome()}};
+$('#bSave').onclick=async()=>{
+  const s=S.sess;if(!s.pages.length)return toast('Erst eine Seite scannen');
+  if(!ST.cloud&&!ST.local)return toast('Speichern ist hier nicht möglich');
+  const b=busy('Wird gespeichert');
+  try{
+    let d=s.target;
+    if(!d){const now=Date.now();d={id:'s'+now.toString(36)+Math.random().toString(36).slice(2,6),name:$('#fName').value.trim()||'Scan '+fmt(now),folder:$('#fFolder').value,created:now,updated:now,pages:[],thumb:'',src:ST.cloud?'cloud':'local'}}
+    d={...d,pages:[...d.pages]};
+    for(let i=0;i<s.pages.length;i++){b.set(`Seite ${i+1} von ${s.pages.length}`,i/s.pages.length);await idle();const o=process(s.pages[i]);d.pages.push(await storePage(o));if(!d.thumb&&i===0)d.thumb=thumbOf(o,300,.65)}
+    b.set('Fertig',1);await putDoc(d);b.close();S.sess=null;toast(s.target?'Seiten hinzugefügt':'Dokument abgelegt');openDoc(d);
+  }catch(e){b.close();toast('Speichern fehlgeschlagen – bitte nochmal versuchen')}
+};
+
+/* Datei-Eingaben (Kamera / Galerie) */
+document.addEventListener('change',async e=>{
+  const i=e.target;if(i.type!=='file'||!i.files.length)return;const files=[...i.files];i.value='';
+  if(i.dataset.new)return startSession(files,null);
+  if(i.dataset.add){if(S.sess)return addFiles(files)}
+  if(i.dataset.docadd&&S.cur)return startSession(files,S.cur);
+  if(i.id==='pickCam'||i.dataset.pick){const c=pickCtx;if(c==='sess'&&S.sess)return addFiles(files);if(c==='doc'&&S.cur)return startSession(files,S.cur);return startSession(files,null)}
+});
+
+/* ---------- Dokument-Ansicht ---------- */
+function openDoc(d){if(!d)return;S.cur=d;show('doc');renderDoc()}
+function renderDoc(){
+  const d=S.cur;
+  $('#docName').textContent=d.name;
+  $('#docMeta').textContent=`${d.pages.length} ${d.pages.length===1?'Seite':'Seiten'} · Ordner ${d.folder} · erstellt ${fmt(d.created)}`;
+  $('#docWhere').textContent=d.src==='cloud'?'Im Konto':'Auf diesem Gerät';$('#docWhere').className='pill'+(d.src==='cloud'?' ok':'');
+  const T=(k,ic,t,sub,c,extra='')=>`<${extra?'label':'button'} class="tile" style="--c:${c};min-height:118px" data-a="${k}"><span class="ic">${svg(ic)}</span><div><h3 style="font-size:16px">${t}</h3><p>${sub}</p></div>${extra}</${extra?'label':'button'}>`;
+  $('#docActs').innerHTML=T('pdf','pdf','Als PDF','herunterladen','var(--a1)')+T('cam','cam','Seite scannen','hinzufügen','var(--a2)')+T('gal','gal','Aus Galerie','hinzufügen','var(--a3)','<input type="file" accept="image/*" multiple data-docadd="1">')+T('ren','ren','Umbenennen','Name ändern','var(--a4)')+T('fold','fold','Ordner','verschieben','var(--a2)')+T('del','del','Löschen','endgültig','var(--bad)');
+  $('#docPages').innerHTML=d.pages.map((p,i)=>`<div class="pcard"><img loading="lazy" alt="Seite ${i+1}" src="${esc(pageUrl(p))}"><div class="r"><b>Seite ${i+1}</b><button class="ib" data-p="rot" data-i="${i}" aria-label="Drehen">${svg('rot')}</button><button class="ib" data-p="jpg" data-i="${i}" aria-label="Als JPG speichern">${svg('dl')}</button><button class="ib" data-p="del" data-i="${i}" aria-label="Seite löschen" style="color:var(--bad)">${svg('del')}</button></div></div>`).join('');
+}
+$('#docBack').onclick=()=>{S.cur=null;show('home');renderHome()};
+$('#docActs').onclick=async e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const d=S.cur,a=b.dataset.a;
+  if(a==='cam')return openCamera('multi','doc');
+  if(a==='pdf')return exportPdf(d);
+  if(a==='ren'){const n=await input('Dokument umbenennen',d.name);if(n){const nd={...d,name:n};await safePut(nd)}}
+  if(a==='fold'){const f=await choose('In Ordner verschieben',S.folders,d.folder);if(f&&f!==d.folder){await safePut({...d,folder:f})}}
+  if(a==='del'){if(!await ask('Dokument löschen?',`„${d.name}“ mit ${d.pages.length} Seiten wird endgültig gelöscht.`,'Löschen',true))return;
+    try{for(const p of d.pages)await dropPage(d,p);if(d.src==='cloud')await ST.db.doc(ST.path+'/'+d.id).delete();else{await IDB.del(d.id);S.localDocs=S.localDocs.filter(x=>x.id!==d.id)}toast('Gelöscht');S.cur=null;show('home');renderHome()}catch(err){toast('Löschen fehlgeschlagen')}}
+};
+async function safePut(nd){try{await putDoc(nd);S.cur=nd;renderDoc();renderHome()}catch(e){toast('Änderung nicht gespeichert')}}
+async function imgCanvas(p){const im=new Image();im.src=pageUrl(p);await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);return c}
+$('#docPages').onclick=async e=>{
+  const b=e.target.closest('[data-p]');if(!b)return;const d=S.cur,i=+b.dataset.i,p=d.pages[i];
+  if(b.dataset.p==='jpg')return saveFile(safeName(d.name)+'-Seite-'+(i+1)+'.jpg',async()=>p.blob||await (await fetch(pageUrl(p))).blob());
+  if(b.dataset.p==='rot'){const bz=busy('Seite wird gedreht');try{const c=rotate(await imgCanvas(p),1),np=await storePage(c);const pages=[...d.pages];pages[i]=np;const nd={...d,pages};if(i===0)nd.thumb=thumbOf(c,300,.65);await putDoc(nd);await dropPage(d,p);bz.close();S.cur=nd;renderDoc();renderHome()}catch(err){bz.close();toast('Drehen fehlgeschlagen')}}
+  if(b.dataset.p==='del'){
+    if(d.pages.length===1)return toast('Letzte Seite – lösche stattdessen das Dokument');
+    if(!await ask('Seite löschen?',`Seite ${i+1} wird endgültig entfernt.`,'Löschen',true))return;
+    try{const pages=d.pages.filter((_,j)=>j!==i),nd={...d,pages};if(i===0)nd.thumb=thumbOf(await imgCanvas(pages[0]),300,.65);await putDoc(nd);await dropPage(d,p);S.cur=nd;renderDoc();renderHome()}catch(err){toast('Löschen fehlgeschlagen')}}
+};
+
+/* ---------- Eingebaute Kamera ---------- */
+const CAM={stream:null,mode:'single',ctx:'new',shots:0,torch:false,failed:false};
+let pickCtx='new';
+function camBlocked(){
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return true;
+  try{const p=document.permissionsPolicy||document.featurePolicy;if(p&&p.allowsFeature&&!p.allowsFeature('camera'))return true}catch(e){}
+  return CAM.failed;
+}
+function fallbackPick(ctx){
+  pickCtx=ctx;
+  if(LS.get('scan.camHint',false)){$('#pickCam').click();return}
+  const d=dialog(`<h3>Kamera hier gesperrt</h3><p>In der Claude-App darf die Seite die Kamera nicht selbst öffnen. Tippe unten auf „Foto aufnehmen“. Wenn sich die Galerie öffnet, such oben oder im Menü nach „Kamera“. Am besten klappt es unter scan.kompassapps.de im Browser, dort läuft die eingebaute Kamera.</p><label class="cta" style="position:relative">Foto aufnehmen<input type="file" accept="image/*" capture="environment" data-pick="1" style="position:absolute;inset:0;opacity:0;font-size:0"></label><button class="cta alt" data-r="0">Schließen</button>`);
+  LS.set('scan.camHint',true);
+  d.onclick=e=>{if(e.target.closest('[data-r]'))closeDlg()};
+  d.querySelector('[data-pick]').addEventListener('change',()=>setTimeout(closeDlg,0));
+}
+async function openCamera(mode,ctx){
+  if(camBlocked())return fallbackPick(ctx);
+  try{CAM.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}},audio:false})}
+  catch(e){CAM.failed=true;if(e&&e.name==='NotAllowedError'&&window.top===window){toast('Kamera nicht erlaubt – bitte in den Browser-Einstellungen freigeben')}return fallbackPick(ctx)}
+  Object.assign(CAM,{mode,ctx,shots:0,torch:false});
+  const v=$('#camV');v.srcObject=CAM.stream;try{await v.play()}catch(e){}
+  const tr=CAM.stream.getVideoTracks()[0];let caps={};try{caps=tr.getCapabilities?tr.getCapabilities():{}}catch(e){}
+  $('#camTorch').classList.toggle('hide',!caps.torch);$('#camTorch').classList.remove('on');
+  $('#camLast').innerHTML='';$('#camLast').style.backgroundImage='';
+  camUi();$('#cam').classList.remove('hide');
+}
+function camUi(){$$('#camMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===CAM.mode));$('#camDone').textContent=CAM.shots?`Fertig (${CAM.shots})`:'Fertig'}
+function closeCamera(){if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;$('#camV').srcObject=null;$('#cam').classList.add('hide');if(S.sess&&CAM.shots)renderSession()}
+$('#camMode').onclick=e=>{const b=e.target.closest('[data-m]');if(b){CAM.mode=b.dataset.m;camUi()}};
+$('#camX').onclick=closeCamera;$('#camDone').onclick=closeCamera;
+$('#camTorch').onclick=async()=>{const tr=CAM.stream&&CAM.stream.getVideoTracks()[0];if(!tr)return;CAM.torch=!CAM.torch;try{await tr.applyConstraints({advanced:[{torch:CAM.torch}]});$('#camTorch').classList.toggle('on',CAM.torch)}catch(e){CAM.torch=false;toast('Licht geht bei diesem Handy nicht')}};
+$('#camShot').onclick=async()=>{
+  const v=$('#camV');if(!v.videoWidth)return toast('Kamera startet noch …');
+  const k=Math.min(1,MAXSRC/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  const f=$('#camFlash');f.classList.add('go');requestAnimationFrame(()=>requestAnimationFrame(()=>f.classList.remove('go')));
+  if(!S.sess)startSession([],CAM.ctx==='doc'?S.cur:null);
+  CAM.shots++;camUi();
+  $('#camLast').style.backgroundImage=`url('${c.toDataURL('image/jpeg',.5)}')`;$('#camLast').innerHTML=`<b>${CAM.shots}</b>`;
+  await idle();addCanvas(c,CAM.mode==='multi');
+  if(CAM.mode==='single')closeCamera();
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cam]');if(b)openCamera(b.dataset.cam,b.dataset.ctx||'new')});
+
+/* ---------- Export ---------- */
+const safeName=s=>(s||'Scan').replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim().slice(0,80)||'Scan';
+let DL;
+async function saveFile(name,getData){
+  try{if(DL===undefined)DL=(window.claude&&claude.use)?await claude.use('downloads'):null}catch(e){DL=null}
+  if(!DL){
+    if(window.top===window){try{const data=await getData(),u=URL.createObjectURL(data instanceof Blob?data:new Blob([data])),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast('Gespeichert: '+name)}catch(e){toast('Speichern nicht möglich')}return}
+    return toast('Herunterladen ist in dieser Ansicht nicht möglich');
+  }
+  try{const data=await getData();const r=await DL.save({filename:name,data});if(r&&r.status==='saved')toast('Gespeichert: '+name)}
+  catch(e){const c=e&&e.code;toast(c==='declined'?'Abgebrochen':c==='host_unavailable'?'Die App kann keine Dateien speichern – im Browser öffnen':'Speichern nicht möglich')}
+}
+function loadPdfLib(){return window.jspdf?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=res;s.onerror=rej;document.head.append(s)})}
+async function exportPdf(d){
+  const b=busy('PDF wird erstellt');let pdf;
+  try{
+    await loadPdfLib();const{jsPDF}=window.jspdf;
+    for(let i=0;i<d.pages.length;i++){
+      b.set(`Seite ${i+1} von ${d.pages.length}`,i/d.pages.length);
+      const p=d.pages[i],blob=p.blob||await (await fetch(pageUrl(p))).blob();
+      const url=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});
+      const land=p.w>p.h,o=land?'l':'p',PW=land?297:210,PH=land?210:297,m=6,k=Math.min((PW-2*m)/p.w,(PH-2*m)/p.h),w=p.w*k,h=p.h*k;
+      if(!pdf)pdf=new jsPDF({unit:'mm',format:'a4',orientation:o});else pdf.addPage('a4',o);
+      pdf.addImage(url,'JPEG',(PW-w)/2,(PH-h)/2,w,h,undefined,'FAST');
+    }
+    pdf.setProperties({title:d.name,creator:'Bayazit Scan'});
+    const out=pdf.output('blob');b.close();
+    saveFile(safeName(d.name)+'.pdf',async()=>out);
+  }catch(e){b.close();toast('PDF konnte nicht erstellt werden')}
+}
+
+loadLocal();setPill();initCloud();renderHome();
+}
+</script>
+</body>
+</html>
