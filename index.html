@@ -238,14 +238,27 @@ main{max-width:1000px;margin:auto;padding:16px 14px 0}
 .camLast b{position:absolute;right:-8px;top:-8px;min-width:24px;height:24px;border-radius:12px;background:var(--a1);color:#04131a;font:700 13px/24px "JetBrains Mono",monospace;text-align:center;padding:0 6px}
 .camDone{min-width:96px;min-height:52px}
 .guide{position:absolute;left:8%;right:8%;top:14%;bottom:20%;border:2px dashed #ffffff55;border-radius:14px;pointer-events:none}
+.camO{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.camMsg{position:absolute;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);background:#000b;color:#fff;padding:8px 16px;border-radius:99px;font-weight:600;font-size:14px;white-space:nowrap}
+.camMsg.ok{background:var(--a1);color:#04131a}
+.camOpts{position:absolute;left:0;right:0;bottom:calc(122px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 10px}
+.tog{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid #fff4;background:#000a;color:#fff;font-weight:600;font-size:13px}
+.tog i{width:30px;height:18px;border-radius:9px;background:#fff4;position:relative}
+.tog i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+.tog.on i{background:var(--a1)}.tog.on i::after{left:14px}
+.shut{position:relative}
+#camRing{position:absolute;inset:-11px;border-radius:50%;background:conic-gradient(var(--a1) calc(var(--p,0)*1turn),transparent 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4px));pointer-events:none}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
 .flash.go{opacity:.8;transition:none}
 </style>
 <div class="cam hide" id="cam">
   <video id="camV" playsinline muted autoplay></video>
-  <div class="guide"></div>
+  <canvas id="camO" class="camO"></canvas>
+  <div class="guide" id="camGuide"></div>
+  <div class="camMsg" id="camMsg">Suche Dokument …</div>
   <div class="camTop"><button class="ib" id="camX">Schließen</button><span class="sp"></span><div class="mode" id="camMode"><button data-m="single">Einzeln</button><button data-m="multi">Mehrseitig</button></div><button class="ib hide" id="camTorch">Licht</button></div>
-  <div class="camBot"><div class="camLast" id="camLast"></div><button class="shut" id="camShot" aria-label="Foto aufnehmen"></button><button class="cta camDone" id="camDone">Fertig</button></div>
+  <div class="camOpts"><button class="tog" id="togAuto"><i></i>Auto-Aufnahme</button><button class="tog" id="togSave"><i></i>Sofort ablegen</button></div>
+  <div class="camBot"><div class="camLast" id="camLast"></div><button class="shut" id="camShot" aria-label="Foto aufnehmen"><span id="camRing"></span></button><button class="cta camDone" id="camDone">Fertig</button></div>
   <div class="flash" id="camFlash"></div>
 </div>
 <input type="file" accept="image/*" capture="environment" id="pickCam" class="hide">
@@ -341,9 +354,12 @@ async function dropPage(d,p){if(d.src==='cloud'&&p.asset){try{await ST.assets.de
 const MAXSRC=2400,MAXOUT=2200;
 function loadFile(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,MAXSRC/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Bild nicht lesbar'))};im.src=u})}
 function fullCorners(c){return[[0,0],[c.width,0],[c.width,c.height],[0,c.height]]}
-function autoCorners(c){
-  const k=Math.min(1,320/Math.max(c.width,c.height)),w=Math.max(8,Math.round(c.width*k)),h=Math.max(8,Math.round(c.height*k));
-  const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.filter='blur(2px)';x.drawImage(c,0,0,w,h);
+const DQ={};
+function autoCorners(c){return detectQuad(c,320).q}
+function detectQuad(c,size){
+  const cw=c.videoWidth||c.width,ch=c.videoHeight||c.height;
+  const k=Math.min(1,size/Math.max(cw,ch)),w=Math.max(8,Math.round(cw*k)),h=Math.max(8,Math.round(ch*k));
+  const t=DQ.c||(DQ.c=document.createElement('canvas'));t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});x.filter='blur(2px)';x.drawImage(c,0,0,w,h);
   const d=x.getImageData(0,0,w,h).data,g=new Uint8Array(w*h),hist=new Array(256).fill(0);
   for(let i=0;i<w*h;i++){const v=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)|0;g[i]=v;hist[v]++}
   let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=0,th=128;
@@ -354,12 +370,15 @@ function autoCorners(c){
       if(px>0&&g[p-1]>th&&lab[p-1]<0){lab[p-1]=id;st.push(p-1)}if(px<w-1&&g[p+1]>th&&lab[p+1]<0){lab[p+1]=id;st.push(p+1)}
       if(py>0&&g[p-w]>th&&lab[p-w]<0){lab[p-w]=id;st.push(p-w)}if(py<h-1&&g[p+w]>th&&lab[p+w]<0){lab[p+w]=id;st.push(p+w)}}
     if(n>bestN){bestN=n;bestL=id}id++}
-  const fr=bestN/(w*h);
-  if(bestL<0||fr<.12||fr>.97){const m=.05;return[[c.width*m,c.height*m],[c.width*(1-m),c.height*m],[c.width*(1-m),c.height*(1-m)],[c.width*m,c.height*(1-m)]]}
+  const fr=bestN/(w*h),W0=cw,H0=ch;
+  if(bestL<0||fr<.12||fr>.97){const m=.05;return{ok:false,q:[[W0*m,H0*m],[W0*(1-m),H0*m],[W0*(1-m),H0*(1-m)],[W0*m,H0*(1-m)]]}}
   let tl=[0,0,1e9],tr=[0,0,-1e9],br=[0,0,-1e9],bl=[0,0,1e9];
   for(let p=0;p<w*h;p++){if(lab[p]!==bestL)continue;const px=p%w,py=(p/w)|0,s=px+py,df=px-py;
     if(s<tl[2])tl=[px,py,s];if(s>br[2])br=[px,py,s];if(df>tr[2])tr=[px,py,df];if(df<bl[2])bl=[px,py,df]}
-  return[tl,tr,br,bl].map(q=>[Math.min(c.width,q[0]/k),Math.min(c.height,q[1]/k)]);
+  const P=[tl,tr,br,bl];let A=0;for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4];A+=a[0]*b[1]-b[0]*a[1]}A=Math.abs(A)/2;
+  let convex=true,sg=0;for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4],d=P[(i+2)%4],cr=(b[0]-a[0])*(d[1]-b[1])-(b[1]-a[1])*(d[0]-b[0]);if(!sg)sg=Math.sign(cr);else if(Math.sign(cr)!==sg)convex=false}
+  const ok=convex&&A>0&&bestN/A>.86&&bestN/A<1.15&&fr<.93;
+  return{ok,q:P.map(q=>[Math.min(W0,q[0]/k),Math.min(H0,q[1]/k)])};
 }
 function homography(src,dst){// maps dst -> src
   const A=[],B=[];
@@ -509,7 +528,8 @@ const move=dir=>{const s=S.sess,j=s.sel+dir;if(j<0||j>=s.pages.length)return;[s.
 $('#bLeft').onclick=()=>move(-1);$('#bRight').onclick=()=>move(1);
 $('#bDel').onclick=async()=>{const s=S.sess;if(!s.pages.length)return;if(!await ask('Seite entfernen?',`Seite ${s.sel+1} wird aus diesem Scan entfernt.`,'Entfernen',true))return;s.pages.splice(s.sel,1);renderSession()};
 $('#scanCancel').onclick=async()=>{if(S.sess.pages.length&&!await ask('Scan verwerfen?','Die gescannten Seiten werden nicht gespeichert.','Verwerfen',true))return;const t=S.sess.target;S.sess=null;if(t)openDoc(t);else{show('home');renderHome()}};
-$('#bSave').onclick=async()=>{
+$('#bSave').onclick=()=>saveSession();
+async function saveSession(){
   const s=S.sess;if(!s.pages.length)return toast('Erst eine Seite scannen');
   if(!ST.cloud&&!ST.local)return toast('Speichern ist hier nicht möglich');
   const b=busy('Wird gespeichert');
@@ -520,7 +540,7 @@ $('#bSave').onclick=async()=>{
     for(let i=0;i<s.pages.length;i++){b.set(`Seite ${i+1} von ${s.pages.length}`,i/s.pages.length);await idle();const o=process(s.pages[i]);d.pages.push(await storePage(o));if(!d.thumb&&i===0)d.thumb=thumbOf(o,300,.65)}
     b.set('Fertig',1);await putDoc(d);b.close();S.sess=null;toast(s.target?'Seiten hinzugefügt':'Dokument abgelegt');openDoc(d);
   }catch(e){b.close();toast('Speichern fehlgeschlagen – bitte nochmal versuchen')}
-};
+}
 
 /* Datei-Eingaben (Kamera / Galerie) */
 document.addEventListener('change',async e=>{
@@ -565,7 +585,7 @@ $('#docPages').onclick=async e=>{
 };
 
 /* ---------- Eingebaute Kamera ---------- */
-const CAM={stream:null,mode:'single',ctx:'new',shots:0,torch:false,failed:false};
+const CAM={stream:null,mode:'single',ctx:'new',shots:0,torch:false,failed:false,auto:LS.get('scan.auto',true),save:LS.get('scan.autosave',false),last:null,since:0,wait:false,busy:false};
 let pickCtx='new';
 function camBlocked(){
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return true;
@@ -589,23 +609,57 @@ async function openCamera(mode,ctx){
   const tr=CAM.stream.getVideoTracks()[0];let caps={};try{caps=tr.getCapabilities?tr.getCapabilities():{}}catch(e){}
   $('#camTorch').classList.toggle('hide',!caps.torch);$('#camTorch').classList.remove('on');
   $('#camLast').innerHTML='';$('#camLast').style.backgroundImage='';
-  camUi();$('#cam').classList.remove('hide');
+  CAM.last=null;CAM.since=0;CAM.wait=false;CAM.busy=false;
+  camUi();$('#cam').classList.remove('hide');clearTimeout(CAM.loop);CAM.loop=setTimeout(liveTick,300);
 }
-function camUi(){$$('#camMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===CAM.mode));$('#camDone').textContent=CAM.shots?`Fertig (${CAM.shots})`:'Fertig'}
-function closeCamera(){if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;$('#camV').srcObject=null;$('#cam').classList.add('hide');if(S.sess&&CAM.shots)renderSession()}
+const qDiff=(a,b,s)=>Math.max(...a.map((p,i)=>Math.hypot(p[0]-b[i][0],p[1]-b[i][1])))/s;
+function liveTick(){
+  if(!CAM.stream)return;
+  const v=$('#camV'),o=$('#camO');
+  if(v.videoWidth&&!CAM.busy){
+    const r=detectQuad(v,220),now=performance.now(),S0=Math.max(v.videoWidth,v.videoHeight);
+    const W=o.clientWidth,H=o.clientHeight,dpr=devicePixelRatio||1;if(o.width!==W*dpr){o.width=W*dpr;o.height=H*dpr}
+    const sc=Math.min(W/v.videoWidth,H/v.videoHeight),ox=(W-v.videoWidth*sc)/2,oy=(H-v.videoHeight*sc)/2;
+    const g=o.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+    let msg='Suche Dokument …',good=false,prog=0;
+    if(r.ok){
+      const d=CAM.last?qDiff(r.q,CAM.last,S0):1;
+      if(CAM.wait){if(CAM.shotQ&&qDiff(r.q,CAM.shotQ,S0)>.12)CAM.wait=false;msg='Nächste Seite hinlegen'}
+      if(d<.025){if(!CAM.since)CAM.since=now}else CAM.since=0;
+      CAM.last=r.q;good=true;
+      if(!CAM.wait){
+        if(CAM.auto){prog=CAM.since?Math.min(1,(now-CAM.since)/1300):0;msg=prog>0?'Ruhig halten …':'Dokument gefunden'}else msg='Dokument gefunden – jetzt auslösen';
+        if(CAM.auto&&prog>=1){CAM.since=0;takeShot(true)}
+      }
+      g.beginPath();r.q.forEach(([x,y],i)=>{const X=ox+x*sc,Y=oy+y*sc;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.closePath();
+      g.fillStyle=CAM.wait?'rgba(251,191,36,.18)':'rgba(45,212,191,.22)';g.fill();g.lineWidth=4;g.strokeStyle=CAM.wait?'#fbbf24':'#2dd4bf';g.stroke();
+      r.q.forEach(([x,y])=>{g.beginPath();g.arc(ox+x*sc,oy+y*sc,8,0,7);g.fillStyle='#fff';g.fill()});
+    }else{CAM.last=null;CAM.since=0;if(CAM.wait){CAM.wait=false}}
+    const m=$('#camMsg');m.textContent=msg;m.classList.toggle('ok',good&&!CAM.wait);
+    $('#camGuide').classList.toggle('hide',good);$('#camRing').style.setProperty('--p',prog);
+  }
+  CAM.loop=setTimeout(liveTick,110);
+}
+function camUi(){$('#togAuto').classList.toggle('on',CAM.auto);$('#togSave').classList.toggle('on',CAM.save);$$('#camMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===CAM.mode));$('#camDone').textContent=CAM.shots?`Fertig (${CAM.shots})`:'Fertig'}
+function closeCamera(done){clearTimeout(CAM.loop);if(CAM.stream)CAM.stream.getTracks().forEach(t=>t.stop());CAM.stream=null;$('#camV').srcObject=null;$('#cam').classList.add('hide');$('#camRing').style.setProperty('--p',0);
+  if(S.sess&&CAM.shots){renderSession();if(done&&CAM.save)saveSession()}}
+$('#togAuto').onclick=()=>{CAM.auto=!CAM.auto;LS.set('scan.auto',CAM.auto);CAM.since=0;camUi()};
+$('#togSave').onclick=()=>{CAM.save=!CAM.save;LS.set('scan.autosave',CAM.save);camUi()};
 $('#camMode').onclick=e=>{const b=e.target.closest('[data-m]');if(b){CAM.mode=b.dataset.m;camUi()}};
-$('#camX').onclick=closeCamera;$('#camDone').onclick=closeCamera;
+$('#camX').onclick=()=>closeCamera(false);$('#camDone').onclick=()=>closeCamera(true);
 $('#camTorch').onclick=async()=>{const tr=CAM.stream&&CAM.stream.getVideoTracks()[0];if(!tr)return;CAM.torch=!CAM.torch;try{await tr.applyConstraints({advanced:[{torch:CAM.torch}]});$('#camTorch').classList.toggle('on',CAM.torch)}catch(e){CAM.torch=false;toast('Licht geht bei diesem Handy nicht')}};
-$('#camShot').onclick=async()=>{
-  const v=$('#camV');if(!v.videoWidth)return toast('Kamera startet noch …');
+$('#camShot').onclick=()=>takeShot(false);
+async function takeShot(auto){
+  const v=$('#camV');if(!v.videoWidth)return toast('Kamera startet noch …');if(CAM.busy)return;CAM.busy=true;CAM.shotQ=CAM.last;CAM.wait=!!CAM.last;
+  try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}
   const k=Math.min(1,MAXSRC/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);
   const f=$('#camFlash');f.classList.add('go');requestAnimationFrame(()=>requestAnimationFrame(()=>f.classList.remove('go')));
   if(!S.sess)startSession([],CAM.ctx==='doc'?S.cur:null);
   CAM.shots++;camUi();
   $('#camLast').style.backgroundImage=`url('${c.toDataURL('image/jpeg',.5)}')`;$('#camLast').innerHTML=`<b>${CAM.shots}</b>`;
-  await idle();addCanvas(c,CAM.mode==='multi');
-  if(CAM.mode==='single')closeCamera();
-};
+  await idle();addCanvas(c,CAM.mode==='multi');CAM.busy=false;
+  if(CAM.mode==='single')closeCamera(true);
+}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cam]');if(b)openCamera(b.dataset.cam,b.dataset.ctx||'new')});
 
 /* ---------- Export ---------- */
