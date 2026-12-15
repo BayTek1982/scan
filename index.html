@@ -723,20 +723,31 @@ async function saveFile(name,getData){
   catch(e){const c=e&&e.code;toast(c==='declined'?'Abgebrochen':c==='host_unavailable'?'Die App kann keine Dateien speichern – im Browser öffnen':'Speichern nicht möglich')}
 }
 function loadPdfLib(){return window.jspdf?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=res;s.onerror=rej;document.head.append(s)})}
+const PDFQ={'Klein – für E-Mail':[1240,.55,true],'Mittel – gute Lesbarkeit':[1700,.7,false],'Original – beste Qualität':[0,0,false]};
+async function shrink(blob,p,max,q,gray){
+  if(!max)return{blob,w:p.w,h:p.h};
+  const im=new Image(),u=URL.createObjectURL(blob);im.src=u;await im.decode();URL.revokeObjectURL(u);
+  const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+  const x=c.getContext('2d');if(gray)x.filter='grayscale(1)';x.drawImage(im,0,0,c.width,c.height);
+  return{blob:await new Promise(r=>c.toBlob(r,'image/jpeg',q)),w:c.width,h:c.height};
+}
+const kb=n=>n>1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB';
 async function exportPdf(d){
+  const qn=await choose('PDF-Größe wählen',Object.keys(PDFQ),'Mittel – gute Lesbarkeit');if(!qn)return;
+  const[mx,qq,gray]=PDFQ[qn];
   const b=busy('PDF wird erstellt');let pdf;
   try{
     await loadPdfLib();const{jsPDF}=window.jspdf;
     for(let i=0;i<d.pages.length;i++){
       b.set(`Seite ${i+1} von ${d.pages.length}`,i/d.pages.length);
-      const p=d.pages[i],blob=p.blob||await (await fetch(pageUrl(p))).blob();
+      const p0=d.pages[i],raw=p0.blob||await (await fetch(pageUrl(p0))).blob(),sm=await shrink(raw,p0,mx,qq,gray),blob=sm.blob,p={w:sm.w,h:sm.h};
       const url=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});
       const land=p.w>p.h,o=land?'l':'p',PW=land?297:210,PH=land?210:297,m=6,k=Math.min((PW-2*m)/p.w,(PH-2*m)/p.h),w=p.w*k,h=p.h*k;
       if(!pdf)pdf=new jsPDF({unit:'mm',format:'a4',orientation:o});else pdf.addPage('a4',o);
       pdf.addImage(url,'JPEG',(PW-w)/2,(PH-h)/2,w,h,undefined,'FAST');
     }
     pdf.setProperties({title:d.name,creator:'Bayazit Scan'});
-    const out=pdf.output('blob');b.close();
+    const out=pdf.output('blob');b.close();toast('PDF-Größe: '+kb(out.size));
     saveFile(safeName(d.name)+'.pdf',async()=>out);
   }catch(e){b.close();toast('PDF konnte nicht erstellt werden')}
 }
