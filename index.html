@@ -70,7 +70,7 @@ main{max-width:1000px;margin:auto;padding:16px 14px 0}
 .frame::before{content:"";position:absolute;inset:14% 14% auto;height:52%;background:repeating-linear-gradient(var(--a1) 0 3px,transparent 3px 14px);opacity:.6}
 .tile input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
 .stat{cursor:default}
-.stat b{font:800 clamp(30px,6vw,44px)/1 "JetBrains Mono",monospace;color:var(--c)}
+.stat b{font:800 clamp(26px,5vw,40px)/1 "JetBrains Mono",monospace;color:var(--c)}
 @media(max-width:640px){.bento{grid-template-columns:repeat(2,minmax(0,1fr))}.tile.big{min-height:220px}}
 </style>
 <main>
@@ -87,11 +87,15 @@ main{max-width:1000px;margin:auto;padding:16px 14px 0}
     </button>
     <label class="tile" style="--c:var(--a3)">
       <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg></span>
-      <div><h3>Aus Galerie</h3><p>Fotos importieren, auch mehrere</p></div>
-      <input type="file" accept="image/*" multiple data-new="gal">
+      <div><h3>Aus Galerie</h3><p>Fotos oder PDFs importieren</p></div>
+      <input type="file" accept="image/*,application/pdf,.pdf" multiple data-new="gal">
     </label>
-    <div class="tile stat" style="--c:var(--a2)"><p>Dokumente</p><b id="stDocs">0</b></div>
-    <div class="tile stat" style="--c:var(--a4)"><p>Seiten gesamt</p><b id="stPages">0</b></div>
+    <label class="tile" style="--c:var(--a4)">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M12 18v-6M9 15l3-3 3 3"/></svg></span>
+      <div><h3>PDF hochladen</h3><p>Fertige Scans von anderen Handys</p></div>
+      <input type="file" accept="application/pdf,.pdf" multiple data-new="pdf">
+    </label>
+    <div class="tile stat" style="--c:var(--a2)"><p>Ablage</p><div><b id="stDocs">0</b> <span class="mono" style="color:var(--mute);font-size:14px">Dok.</span> · <b id="stPages" style="color:var(--a4)">0</b> <span class="mono" style="color:var(--mute);font-size:14px">Seiten</span></div></div>
   </div>
 </section>
 </main>
@@ -465,9 +469,51 @@ function filter(c,mode){
   }
   const o=document.createElement('canvas');o.width=W;o.height=H;o.getContext('2d').putImageData(im,0,0);return o;
 }
-function process(p){if(!p.dirty&&p.out)return p.out;p.out=filter(rotate(warp(p.src,p.corners),p.rot),p.filt);p.dirty=false;p.thumb=thumbOf(p.out,160,.6);return p.out}
+function isFull(p){const c=p.corners,W=p.src.width,H=p.src.height;return c[0][0]<1&&c[0][1]<1&&c[1][0]>W-1&&c[1][1]<1&&c[2][0]>W-1&&c[2][1]>H-1&&c[3][0]<1&&c[3][1]>H-1}
+function copyC(c){const o=document.createElement('canvas');o.width=c.width;o.height=c.height;o.getContext('2d').drawImage(c,0,0);return o}
+function process(p){if(!p.dirty&&p.out)return p.out;p.out=filter(rotate(isFull(p)?copyC(p.src):warp(p.src,p.corners),p.rot),p.filt);p.dirty=false;p.thumb=thumbOf(p.out,160,.6);return p.out}
 function thumbOf(c,w,q){const k=w/c.width,t=document.createElement('canvas');t.width=w;t.height=Math.round(c.height*k);t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/jpeg',q)}
 const idle=()=>new Promise(r=>setTimeout(r,16));
+
+/* ---------- PDF-Import ---------- */
+const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+const PJ='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/';
+let pjP=null;
+function loadPdfJs(){
+  if(window.pdfjsLib)return Promise.resolve();
+  if(pjP)return pjP;
+  pjP=Promise.all([import(PJ+'pdf.min.mjs'),import(PJ+'pdf.worker.min.mjs')]).then(([m,w])=>{globalThis.pdfjsWorker=w;m.GlobalWorkerOptions.workerSrc=PJ+'pdf.worker.min.mjs';window.pdfjsLib=m}).catch(e=>{pjP=null;throw new Error('laden')});
+  return pjP;
+}
+async function pdfPages(file,onPage){
+  await loadPdfJs();
+  const task=pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}),pdf=await task.promise;
+  const N=Math.min(pdf.numPages,80),out=[];
+  for(let i=1;i<=N;i++){
+    onPage&&onPage(i,N);
+    const pg=await pdf.getPage(i),v1=pg.getViewport({scale:1}),sc=Math.min(4,1800/Math.max(v1.width,v1.height)),vp=pg.getViewport({scale:sc});
+    const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    await pg.render({canvasContext:x,viewport:vp}).promise;out.push(c);pg.cleanup();await idle();
+  }
+  if(pdf.numPages>N)toast(`Nur die ersten ${N} von ${pdf.numPages} Seiten übernommen`);
+  try{task.destroy()}catch(e){}return out;
+}
+const pdfErr=e=>toast(e&&/password|Password/.test(e.name+e.message)?'PDF ist mit Passwort geschützt':e&&e.message==='laden'?'PDF-Leser konnte nicht geladen werden – Internet prüfen':'PDF konnte nicht gelesen werden');
+async function importPdfDocs(files){
+  if(!ST.cloud&&!ST.local)return toast('Speichern ist hier nicht möglich');
+  const b=busy('PDF wird übernommen');let last=null,cnt=0;
+  for(let f=0;f<files.length;f++){
+    const file=files[f];
+    try{
+      const cs=await pdfPages(file,(i,N)=>b.set(`${files.length>1?`Datei ${f+1}/${files.length} · `:''}Seite ${i} von ${N} lesen`,(f+i/N/2)/files.length));
+      const now=Date.now(),d={id:'s'+now.toString(36)+Math.random().toString(36).slice(2,6),name:file.name.replace(/\.pdf$/i,'').trim()||'PDF '+fmt(now),folder:S.folder!=='Alle'?S.folder:'Sonstiges',created:now,updated:now,pages:[],thumb:'',src:ST.cloud?'cloud':'local'};
+      for(let i=0;i<cs.length;i++){b.set(`${files.length>1?`Datei ${f+1}/${files.length} · `:''}Seite ${i+1} von ${cs.length} speichern`,(f+.5+(i+1)/cs.length/2)/files.length);d.pages.push(await storePage(cs[i]));if(!i)d.thumb=thumbOf(cs[0],300,.65)}
+      await putDoc(d);last=d;cnt++;
+    }catch(e){pdfErr(e)}
+  }
+  b.close();
+  if(cnt){toast(cnt>1?`${cnt} PDFs abgelegt`:'PDF abgelegt');if(cnt===1)openDoc(last);else{show('home');renderHome()}}
+}
 
 /* ---------- Ablage ---------- */
 function renderHome(){
@@ -504,8 +550,14 @@ async function startSession(files,target){
   await addFiles(files);
 }
 async function addFiles(files){
-  const fs=[...files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic)$/i.test(f.name));
-  if(!fs.length)return;
+  const all=[...files],fs=all.filter(f=>!isPdf(f)&&(f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic)$/i.test(f.name)));
+  for(const f of all.filter(isPdf)){
+    const b=busy('PDF wird gelesen');
+    try{const cs=await pdfPages(f,(i,N)=>b.set(`Seite ${i} von ${N}`,i/N));for(const c of cs){const p={src:c,corners:fullCorners(c),rot:0,filt:'orig',dirty:true};process(p);S.sess.pages.push(p);S.sess.sel=S.sess.pages.length-1}}
+    catch(e){pdfErr(e)}
+    b.close();
+  }
+  if(!fs.length){renderSession();return}
   const b=fs.length>1?busy('Bilder werden vorbereitet'):null;
   for(let i=0;i<fs.length;i++){
     b&&b.set(`Bild ${i+1} von ${fs.length}`,i/fs.length);await idle();
@@ -526,7 +578,7 @@ function renderSession(){
   $('#tCorners').classList.toggle('on',s.mode==='corners');$('#tPrev').classList.toggle('on',s.mode==='prev');
   drawStage();
 }
-const addTiles=()=>`<button class="add" data-cam="multi" data-ctx="sess">${svg('cam')}Kamera</button><label class="add">${svg('gal')}Galerie<input type="file" accept="image/*" multiple data-add="gal"></label>`;
+const addTiles=()=>`<button class="add" data-cam="multi" data-ctx="sess">${svg('cam')}Kamera</button><label class="add">${svg('gal')}Galerie<input type="file" accept="image/*,application/pdf,.pdf" multiple data-add="gal"></label>`;
 let K=1;
 function drawStage(){
   const s=S.sess,p=s.pages[s.sel],st=$('#stage'),wrap=$('#stageWrap');
@@ -593,7 +645,12 @@ async function saveSession(){
 /* Datei-Eingaben (Kamera / Galerie) */
 document.addEventListener('change',async e=>{
   const i=e.target;if(i.type!=='file'||!i.files.length)return;const files=[...i.files];i.value='';
-  if(i.dataset.new)return startSession(files,null);
+  if(i.dataset.new){
+    const pdfs=files.filter(isPdf),imgs=files.filter(f=>!isPdf(f));
+    if(pdfs.length&&!imgs.length)return importPdfDocs(pdfs);
+    if(pdfs.length&&i.dataset.new==='pdf')return importPdfDocs(pdfs);
+    return startSession(files,null);
+  }
   if(i.dataset.add){if(S.sess)return addFiles(files)}
   if(i.dataset.docadd&&S.cur)return startSession(files,S.cur);
   if(i.id==='pickCam'||i.dataset.pick){const c=pickCtx;if(c==='sess'&&S.sess)return addFiles(files);if(c==='doc'&&S.cur)return startSession(files,S.cur);return startSession(files,null)}
@@ -607,7 +664,7 @@ function renderDoc(){
   $('#docMeta').textContent=`${d.pages.length} ${d.pages.length===1?'Seite':'Seiten'} · Ordner ${d.folder} · erstellt ${fmt(d.created)}`;
   $('#docWhere').textContent=d.src==='cloud'?'Im Konto':'Auf diesem Gerät';$('#docWhere').className='pill'+(d.src==='cloud'?' ok':'');
   const T=(k,ic,t,sub,c,extra='')=>`<${extra?'label':'button'} class="tile" style="--c:${c};min-height:118px" data-a="${k}"><span class="ic">${svg(ic)}</span><div><h3 style="font-size:16px">${t}</h3><p>${sub}</p></div>${extra}</${extra?'label':'button'}>`;
-  $('#docActs').innerHTML=T('pdf','pdf','Als PDF','herunterladen','var(--a1)')+T('cam','cam','Seite scannen','hinzufügen','var(--a2)')+T('gal','gal','Aus Galerie','hinzufügen','var(--a3)','<input type="file" accept="image/*" multiple data-docadd="1">')+T('ren','ren','Umbenennen','Name ändern','var(--a4)')+T('fold','fold','Ordner','verschieben','var(--a2)')+T('del','del','Löschen','endgültig','var(--bad)');
+  $('#docActs').innerHTML=T('pdf','pdf','Als PDF','herunterladen','var(--a1)')+T('cam','cam','Seite scannen','hinzufügen','var(--a2)')+T('gal','gal','Foto / PDF','hinzufügen','var(--a3)','<input type="file" accept="image/*,application/pdf,.pdf" multiple data-docadd="1">')+T('ren','ren','Umbenennen','Name ändern','var(--a4)')+T('fold','fold','Ordner','verschieben','var(--a2)')+T('del','del','Löschen','endgültig','var(--bad)');
   $('#docPages').innerHTML=d.pages.map((p,i)=>`<div class="pcard"><img loading="lazy" alt="Seite ${i+1}" src="${esc(pageUrl(p))}"><div class="r"><b>Seite ${i+1}</b><button class="ib" data-p="rot" data-i="${i}" aria-label="Drehen">${svg('rot')}</button><button class="ib" data-p="jpg" data-i="${i}" aria-label="Als JPG speichern">${svg('dl')}</button><button class="ib" data-p="del" data-i="${i}" aria-label="Seite löschen" style="color:var(--bad)">${svg('del')}</button></div></div>`).join('');
 }
 $('#docBack').onclick=()=>{S.cur=null;show('home');renderHome()};
